@@ -1,0 +1,32 @@
+name: research-scan
+on:
+  schedule:
+    - cron: "0 7 * * 1"   # Mondays 07:00 UTC
+  workflow_dispatch:        # adds a "Run workflow" button
+permissions:
+  contents: write
+  issues: write
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install requests
+      - run: python scanner.py
+        env:
+          OPENALEX_API_KEY: ${{ secrets.OPENALEX_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      - name: Post digest
+        if: hashFiles('digest.md') != ''
+        run: gh issue create --title "Research digest $(date +%F)" --body-file digest.md
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: Remember what has been seen
+        run: |
+          git config user.name "research-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add seen.json
+          git diff --cached --quiet || (git commit -m "Update seen papers" && git push)
